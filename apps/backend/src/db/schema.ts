@@ -38,7 +38,29 @@ const geographyPoint = customType<{ data: string; driverData: string }>({
   },
 });
 
-export type OpeningHours = { day: string; hours: string }[];
+/**
+ * Opening hours, parsed on import from Apify's text ("8 AM to 12:30 PM, 1:30 to 5 PM").
+ * day: 1 = Monday ... 7 = Sunday. Each range is [open, close] in 24h "HH:MM".
+ * Lunch break = two ranges. Closed day = empty ranges array.
+ * Example: [{ day: 1, ranges: [["08:00", "12:30"], ["13:30", "17:00"]] }, { day: 7, ranges: [] }]
+ */
+export type OpeningHours = {
+  day: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  ranges: [open: string, close: string][];
+}[];
+
+/**
+ * Accessibility, from Apify additionalInfo.Accessibility.
+ * true = accessible, false = known NOT accessible, null = unknown (Google had no info).
+ * Never store "unknown" as false.
+ */
+export type Accessibility = {
+  entrance: boolean | null; // "Wheelchair accessible entrance"
+  parking: boolean | null; // "Wheelchair accessible parking lot"
+  restroom: boolean | null; // "Wheelchair accessible restroom"
+  seating: boolean | null; // "Wheelchair accessible seating"
+  hearingLoop: boolean | null; // "Assistive hearing loop"
+};
 
 export const superAdmins = pgTable("super_admins", {
   id: id(),
@@ -85,18 +107,37 @@ export const clinics = pgTable(
     website: varchar("website", { length: 500 }),
     address: varchar("address", { length: 500 }),
     city: varchar("city", { length: 120 }).notNull(),
+    // Stored normalized: uppercase, no spaces ("1106 AX" -> "1106AX").
+    // Normalize user input the same way before searching; add the space back for display.
     postalCode: varchar("postal_code", { length: 20 }),
-    latitude: numeric("latitude", { precision: 9, scale: 6, mode: "number" }).notNull(),
-    longitude: numeric("longitude", { precision: 9, scale: 6, mode: "number" }).notNull(),
+    neighborhood: varchar("neighborhood", { length: 150 }), // "Amsterdam-West"; NULL when Google has none
+    latitude: numeric("latitude", {
+      precision: 9,
+      scale: 6,
+      mode: "number",
+    }).notNull(),
+    longitude: numeric("longitude", {
+      precision: 9,
+      scale: 6,
+      mode: "number",
+    }).notNull(),
     location: geographyPoint("location").generatedAlwaysAs(
       sql`ST_SetSRID(ST_MakePoint(longitude::float8, latitude::float8), 4326)::geography`,
     ),
-    openingHours: jsonb("opening_hours").$type<OpeningHours>(),
+    openingHours: jsonb("opening_hours").$type<OpeningHours>(), // parsed shape, see OpeningHours
+    accessibility: jsonb("accessibility").$type<Accessibility>(), // NULL = no accessibility info at all
     coverImageUrl: varchar("cover_image_url", { length: 500 }),
     googleMapsUrl: varchar("google_maps_url", { length: 500 }),
-    avgRating: numeric("avg_rating", { precision: 2, scale: 1, mode: "number" }), // from reviews on this platform, not Google
+    avgRating: numeric("avg_rating", {
+      precision: 2,
+      scale: 1,
+      mode: "number",
+    }), // from reviews on this platform, not Google
     reviewsCount: integer("reviews_count").notNull().default(0),
-    status: varchar("status", { length: 20, enum: ["active", "hidden", "closed"] })
+    status: varchar("status", {
+      length: 20,
+      enum: ["active", "hidden", "closed"],
+    })
       .notNull()
       .default("active"),
     createdAt: createdAt(),
@@ -106,9 +147,16 @@ export const clinics = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
-    check("clinics_status_check", sql`${t.status} IN ('active', 'hidden', 'closed')`),
+    check(
+      "clinics_status_check",
+      sql`${t.status} IN ('active', 'hidden', 'closed')`,
+    ),
     index("idx_clinics_city").on(sql`lower(${t.city})`, t.status),
     index("idx_clinics_postal_code").on(t.postalCode),
+    index("idx_clinics_neighborhood").on(
+      sql`lower(${t.city})`,
+      sql`lower(${t.neighborhood})`,
+    ),
     index("idx_clinics_location").using("gist", t.location),
     index("idx_clinics_name_trgm").using("gin", t.name.op("gin_trgm_ops")),
   ],
@@ -191,13 +239,19 @@ export const clinicAccessHistory = pgTable(
     clinicId: ref("clinic_id").notNull(),
     businessAdminId: ref("business_admin_id").notNull(),
     claimId: ref("claim_id"),
-    action: varchar("action", { length: 20, enum: ["granted", "revoked"] }).notNull(),
+    action: varchar("action", {
+      length: 20,
+      enum: ["granted", "revoked"],
+    }).notNull(),
     reason: text("reason"),
     performedBy: ref("performed_by").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    check("clinic_access_history_action_check", sql`${t.action} IN ('granted', 'revoked')`),
+    check(
+      "clinic_access_history_action_check",
+      sql`${t.action} IN ('granted', 'revoked')`,
+    ),
     foreignKey({
       name: "fk_access_clinic",
       columns: [t.clinicId],
@@ -231,7 +285,10 @@ export const reviews = pgTable(
     reviewerEmail: varchar("reviewer_email", { length: 255 }).notNull(), // never shown; used to verify the review
     rating: smallint("rating").notNull(),
     comment: text("comment"),
-    status: varchar("status", { length: 20, enum: ["pending", "published", "rejected"] })
+    status: varchar("status", {
+      length: 20,
+      enum: ["pending", "published", "rejected"],
+    })
       .notNull()
       .default("pending"),
     emailVerifiedAt: timestamptz("email_verified_at"),
@@ -241,7 +298,10 @@ export const reviews = pgTable(
   },
   (t) => [
     check("reviews_rating_check", sql`${t.rating} BETWEEN 1 AND 5`),
-    check("reviews_status_check", sql`${t.status} IN ('pending', 'published', 'rejected')`),
+    check(
+      "reviews_status_check",
+      sql`${t.status} IN ('pending', 'published', 'rejected')`,
+    ),
     foreignKey({
       name: "fk_reviews_clinic",
       columns: [t.clinicId],
@@ -256,7 +316,9 @@ export const clinicRankings = pgTable(
   "clinic_rankings",
   {
     clinicId: ref("clinic_id").primaryKey(),
-    score: numeric("score", { precision: 6, scale: 2, mode: "number" }).notNull().default(0),
+    score: numeric("score", { precision: 6, scale: 2, mode: "number" })
+      .notNull()
+      .default(0),
     scoreDetails: jsonb("score_details").$type<Record<string, unknown>>(),
     calculatedAt: timestamptz("calculated_at").notNull().defaultNow(),
   },
@@ -275,11 +337,16 @@ export const dataImports = pgTable(
   {
     id: id(),
     startedBy: ref("started_by"), // super admin who ran it (NULL = automatic)
-    source: varchar("source", { length: 40 }).notNull().default("apify_google_maps"),
+    source: varchar("source", { length: 40 })
+      .notNull()
+      .default("apify_google_maps"),
     sourceReference: varchar("source_reference", { length: 255 }),
     serviceTypeId: ref("service_type_id"),
     city: varchar("city", { length: 120 }),
-    status: varchar("status", { length: 20, enum: ["running", "completed", "failed"] })
+    status: varchar("status", {
+      length: 20,
+      enum: ["running", "completed", "failed"],
+    })
       .notNull()
       .default("running"),
     totalRecords: integer("total_records").notNull().default(0),
@@ -291,7 +358,10 @@ export const dataImports = pgTable(
     finishedAt: timestamptz("finished_at"),
   },
   (t) => [
-    check("data_imports_status_check", sql`${t.status} IN ('running', 'completed', 'failed')`),
+    check(
+      "data_imports_status_check",
+      sql`${t.status} IN ('running', 'completed', 'failed')`,
+    ),
     foreignKey({
       name: "fk_imports_super_admin",
       columns: [t.startedBy],
