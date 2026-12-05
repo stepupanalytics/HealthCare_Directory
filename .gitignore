@@ -10,3 +10,5 @@ next-env.d.ts
 npm-debug.log*
 .DS_Store
 .vercel
+/apps/backend/data/
+/apps/backend/src/db/seed/seed.sql

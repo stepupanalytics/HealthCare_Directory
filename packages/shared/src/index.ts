@@ -4,6 +4,7 @@ export interface HealthResponse {
   timestamp: string;
 }
 
-export interface ApiError {
-  error: string;
-}
+export * from "./api-response.js";
+export * from "./clinic.js";
+export * from "./response-codes.js";
+export * from "./validation/clinic.schema.js";

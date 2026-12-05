@@ -1,6 +1,7 @@
 import cors from "cors";
-import express, { type ErrorRequestHandler } from "express";
-import type { ApiError } from "@healthcare/shared";
+import express from "express";
+import { errorHandler, notFoundHandler } from "./middlewares/error-handler.js";
+import { clinicsRouter } from "./routes/clinics.js";
 import { healthRouter } from "./routes/health.js";
 
 export function createApp() {
@@ -10,15 +11,9 @@ export function createApp() {
   app.use(express.json());
 
   app.use("/api/health", healthRouter);
+  app.use("/api/clinics", clinicsRouter);
 
-  app.use((_req, res) => {
-    res.status(404).json({ error: "Not found" } satisfies ApiError);
-  });
-
-  const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" } satisfies ApiError);
-  };
+  app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
