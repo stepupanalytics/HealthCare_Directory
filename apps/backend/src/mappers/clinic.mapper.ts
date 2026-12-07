@@ -5,11 +5,6 @@ import type {
 } from "../repositories/clinic.repository.js";
 import { formatPostalCode, toFiniteNumber } from "../utils/index.js";
 
-/**
- * Google's numbers are kept in clinic_rankings.score_details by the importer.
- * Only these fields are public: score_details also holds internal data
- * (e.g. google_profile_unclaimed) that must never reach the API response.
- */
 export function toGoogleRatingSummary(
   details: Record<string, unknown> | null,
 ): GoogleRatingSummary {

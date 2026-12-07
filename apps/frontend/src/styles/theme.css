@@ -1,0 +1,91 @@
+:root {
+  /* Brand */
+  --brand: #0e6b5c;
+  --brand-hover: #09493f;
+  --brand-deep: #0e3b34; /* dark CTA panel */
+  --brand-soft: #e3f1ee; /* icon tiles */
+  --brand-tint: #ddefea; /* hero badge background */
+  --brand-tint-ink: #0b5a4d; /* hero badge text */
+  --on-brand: #ffffff;
+  --on-brand-muted: #c7ddd7;
+
+  /* Text */
+  --ink: #10201c;
+  --ink-soft: #33433f;
+  --ink-muted: #52615d;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-hover: #f4f7f6;
+  --surface-hero: #f1f7f5;
+  --surface-alt: #f6f8f7;
+  --surface-chip: #eef3f1;
+
+  /* Borders */
+  --line: #dde5e2;
+  --line-strong: #c9d4d0;
+  --line-soft: #eef3f1;
+
+  /* Status */
+  --success-bg: #e4f4ea;
+  --success-ink: #0b6b34;
+  --danger: #c2410c;
+  --rating: #d97706; /* star icon */
+  --score-muted: #9db3ad; /* low-confidence score badge */
+
+  /* Image placeholder tints */
+  --tint-green: #cfe3de;
+  --tint-blue: #dce6ee;
+  --tint-sand: #ede6da;
+
+  /* Map preview */
+  --map-land: #e8eeec;
+  --map-road: #ffffff;
+  --map-water: #cfe0ea;
+  --map-park: #d6e9dc;
+
+  /* Shadow */
+  --shadow-color: rgb(16 32 28 / 0.08);
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-tint-ink: var(--brand-tint-ink);
+  --color-on-brand: var(--on-brand);
+  --color-on-brand-muted: var(--on-brand-muted);
+
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-hero: var(--surface-hero);
+  --color-surface-alt: var(--surface-alt);
+  --color-surface-chip: var(--surface-chip);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-soft: var(--line-soft);
+
+  --color-success-bg: var(--success-bg);
+  --color-success-ink: var(--success-ink);
+  --color-danger: var(--danger);
+  --color-rating: var(--rating);
+  --color-score-muted: var(--score-muted);
+
+  --color-tint-green: var(--tint-green);
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-sand: var(--tint-sand);
+
+  --color-map-land: var(--map-land);
+  --color-map-road: var(--map-road);
+  --color-map-water: var(--map-water);
+  --color-map-park: var(--map-park);
+
+  --shadow-card:0 12px 32px var(--shadow-color);
+}

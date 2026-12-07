@@ -25,28 +25,12 @@ const timestamptz = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () => timestamptz("created_at").notNull().defaultNow();
 
-/**
- * PostGIS geography(Point, 4326).
- *
- * NOTE: drizzle-kit wraps unknown types in quotes, so a generated migration
- * contains `"geography(Point, 4326)"` — remove those quotes in the .sql file
- * before running it (Postgres rejects the quoted form).
- */
 const geographyPoint = customType<{ data: string; driverData: string }>({
   dataType() {
     return "geography(Point, 4326)";
   },
 });
 
-/**
- * Opening hours, parsed on import from Apify's text ("8 AM to 12:30 PM, 1:30 to 5 PM").
- * Example: [{ day: 1, ranges: [["08:00", "12:30"], ["13:30", "17:00"]] }, { day: 7, ranges: [] }]
- *
- * Accessibility, from Apify additionalInfo.Accessibility.
- * null = unknown (Google had no info). Never store "unknown" as false.
- *
- * Both types live in @healthcare/shared so the API response uses the same shape.
- */
 import type { Accessibility, OpeningHours } from "@healthcare/shared";
 export type { Accessibility, OpeningHours };
 
@@ -296,6 +280,11 @@ export const reviews = pgTable(
       .notNull()
       .default("pending"),
     emailVerifiedAt: timestamptz("email_verified_at"),
+    // Language the review was written in; reviews are shown untranslated.
+    language: varchar("language", { length: 2, enum: ["nl", "en"] })
+      .notNull()
+      .default("nl"),
+    helpfulCount: integer("helpful_count").notNull().default(0),
     clinicReply: text("clinic_reply"),
     clinicRepliedAt: timestamptz("clinic_replied_at"),
     createdAt: createdAt(),
@@ -306,12 +295,73 @@ export const reviews = pgTable(
       "reviews_status_check",
       sql`${t.status} IN ('pending', 'published', 'rejected')`,
     ),
+    check("reviews_language_check", sql`${t.language} IN ('nl', 'en')`),
+    check("reviews_helpful_count_check", sql`${t.helpfulCount} >= 0`),
     foreignKey({
       name: "fk_reviews_clinic",
       columns: [t.clinicId],
       foreignColumns: [clinics.id],
     }).onDelete("cascade"),
     index("idx_reviews_clinic").on(t.clinicId, t.status, t.createdAt.desc()),
+  ],
+);
+
+// "What stood out?" tags a reviewer can pick (e.g. "friendly-staff").
+// Reference data: rows come from src/db/reference/review-tags.ts. Deactivate instead of deleting.
+export const reviewTags = pgTable("review_tags", {
+  id: id(),
+  slug: varchar("slug", { length: 60 }).notNull().unique(),
+  nameNl: varchar("name_nl", { length: 120 }).notNull(),
+  nameEn: varchar("name_en", { length: 120 }).notNull(),
+  sortOrder: smallint("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+// Which tags are offered for which type of care ("painless" for dentists, not for maternity care).
+export const reviewTagServiceTypes = pgTable(
+  "review_tag_service_types",
+  {
+    tagId: ref("tag_id").notNull(),
+    serviceTypeId: ref("service_type_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tagId, t.serviceTypeId] }),
+    foreignKey({
+      name: "fk_rtst_tag",
+      columns: [t.tagId],
+      foreignColumns: [reviewTags.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fk_rtst_service_type",
+      columns: [t.serviceTypeId],
+      foreignColumns: [serviceTypes.id],
+    }).onDelete("cascade"),
+    index("idx_rtst_service_type").on(t.serviceTypeId, t.tagId),
+  ],
+);
+
+// Tags picked on a review. "Clients mention" counts = selections on published reviews.
+// The API enforces max 3 per review and that each tag fits one of the clinic's service types.
+export const reviewTagSelections = pgTable(
+  "review_tag_selections",
+  {
+    reviewId: ref("review_id").notNull(),
+    tagId: ref("tag_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.reviewId, t.tagId] }),
+    foreignKey({
+      name: "fk_rts_review",
+      columns: [t.reviewId],
+      foreignColumns: [reviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fk_rts_tag",
+      columns: [t.tagId],
+      foreignColumns: [reviewTags.id],
+    }),
+    index("idx_rts_tag").on(t.tagId, t.reviewId),
   ],
 );
 

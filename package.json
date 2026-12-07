@@ -13,6 +13,7 @@
     "build": "npm run build -w @healthcare/shared && npm run build -w @healthcare/backend && npm run build -w @healthcare/frontend",
     "start:backend": "npm run start -w @healthcare/backend",
     "start:frontend": "npm run start -w @healthcare/frontend",
+    "db:update": "npm run db:update -w @healthcare/backend --",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
