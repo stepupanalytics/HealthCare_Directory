@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { normalizePostalCode, slugify } from "../../utils/index.js";
+import { reviewTagsSql } from "../reference/review-tags.js";
 
 const SERVICE_TYPES = [
   { slug: "tandarts", nl: "Tandarts", en: "Dentist" },
@@ -502,6 +503,9 @@ END $$;
 INSERT INTO service_types (slug, name_nl, name_en) VALUES
 ${SERVICE_TYPES.map((s) => `  (${lit(s.slug)}, ${lit(s.nl)}, ${lit(s.en)})`).join(",\n")}
 ON CONFLICT (slug) DO NOTHING;
+
+-- 1b. Review tags and the service types that offer them -----------------
+${reviewTagsSql()}
 `);
 
   for (const f of imports) {
